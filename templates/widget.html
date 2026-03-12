@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Suche – Kirche Leipzig</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: transparent;
+            color: #333;
+        }
+
+        .search-container {
+            max-width: 700px;
+            margin: 0 auto;
+            padding: 16px;
+        }
+
+        .search-header {
+            text-align: center;
+            margin-bottom: 16px;
+        }
+
+        .search-header h2 {
+            font-size: 1.3rem;
+            color: #2c3e50;
+            margin-bottom: 4px;
+        }
+
+        .search-header p {
+            font-size: 0.85rem;
+            color: #777;
+        }
+
+        .search-box {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+
+        .search-box input {
+            flex: 1;
+            padding: 12px 16px;
+            font-size: 1rem;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .search-box input:focus {
+            border-color: #5b7a3a;
+        }
+
+        .search-box button {
+            padding: 12px 24px;
+            font-size: 1rem;
+            background: #5b7a3a;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.2s;
+            white-space: nowrap;
+        }
+
+        .search-box button:hover {
+            background: #4a6530;
+        }
+
+        .search-box button:disabled {
+            background: #aaa;
+            cursor: not-allowed;
+        }
+
+        .status {
+            text-align: center;
+            padding: 12px;
+            color: #888;
+            font-size: 0.9rem;
+        }
+
+        .results-list {
+            list-style: none;
+        }
+
+        .result-item {
+            padding: 14px 16px;
+            margin-bottom: 10px;
+            background: #fff;
+            border: 1px solid #e8e8e8;
+            border-radius: 8px;
+            transition: box-shadow 0.2s;
+        }
+
+        .result-item:hover {
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+        }
+
+        .result-title {
+            font-size: 1.05rem;
+            margin-bottom: 4px;
+        }
+
+        .result-title a {
+            color: #2c5f2d;
+            text-decoration: none;
+        }
+
+        .result-title a:hover {
+            text-decoration: underline;
+        }
+
+        .result-url {
+            font-size: 0.78rem;
+            color: #0b8043;
+            margin-bottom: 6px;
+            word-break: break-all;
+        }
+
+        .result-snippet {
+            font-size: 0.88rem;
+            color: #555;
+            line-height: 1.5;
+        }
+
+        .result-score {
+            font-size: 0.75rem;
+            color: #aaa;
+            margin-top: 6px;
+        }
+
+        .no-results {
+            text-align: center;
+            padding: 32px 16px;
+            color: #999;
+        }
+    </style>
+</head>
+<body>
+    <div class="search-container">
+        <div class="search-header">
+            <h2>Suche auf kirche-leipzig.de</h2>
+            <p>Semantische Suche – finden Sie Inhalte nach Bedeutung, nicht nur nach Stichworten</p>
+        </div>
+
+        <div class="search-box">
+            <input
+                type="text"
+                id="searchInput"
+                placeholder="z.B. Gottesdienst, Taufe, Gemeindearbeit ..."
+                autocomplete="off"
+            >
+            <button id="searchBtn" onclick="doSearch()">Suchen</button>
+        </div>
+
+        <div id="status" class="status" style="display:none;"></div>
+        <ul id="results" class="results-list"></ul>
+    </div>
+
+    <script>
+        // Detect API base URL: default to same origin, override via query param
+        const params = new URLSearchParams(window.location.search);
+        const API_BASE = params.get("api") || window.location.origin;
+
+        const input = document.getElementById("searchInput");
+        const btn = document.getElementById("searchBtn");
+        const statusEl = document.getElementById("status");
+        const resultsEl = document.getElementById("results");
+
+        input.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") doSearch();
+        });
+
+        async function doSearch() {
+            const query = input.value.trim();
+            if (!query) return;
+
+            btn.disabled = true;
+            statusEl.style.display = "block";
+            statusEl.textContent = "Suche läuft ...";
+            resultsEl.innerHTML = "";
+
+            try {
+                const resp = await fetch(
+                    `${API_BASE}/api/search?q=${encodeURIComponent(query)}&limit=8`
+                );
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                const data = await resp.json();
+
+                if (data.results.length === 0) {
+                    statusEl.style.display = "none";
+                    resultsEl.innerHTML =
+                        '<li class="no-results">Keine Ergebnisse gefunden. Versuchen Sie andere Suchbegriffe.</li>';
+                    return;
+                }
+
+                statusEl.textContent = `${data.count} Ergebnis${data.count !== 1 ? "se" : ""} gefunden`;
+
+                data.results.forEach((r) => {
+                    const li = document.createElement("li");
+                    li.className = "result-item";
+                    li.innerHTML = `
+                        <div class="result-title">
+                            <a href="${escapeHtml(r.url)}" target="_blank" rel="noopener">${escapeHtml(r.title)}</a>
+                        </div>
+                        <div class="result-url">${escapeHtml(r.url)}</div>
+                        <div class="result-snippet">${escapeHtml(r.snippet)}</div>
+                        <div class="result-score">Relevanz: ${Math.round(r.score * 100)}%</div>
+                    `;
+                    resultsEl.appendChild(li);
+                });
+            } catch (err) {
+                statusEl.textContent = "Fehler bei der Suche. Bitte versuchen Sie es erneut.";
+                console.error("Search error:", err);
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement("div");
+            div.appendChild(document.createTextNode(str));
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
